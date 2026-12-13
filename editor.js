@@ -5,14 +5,18 @@
     const fields = form.elements;
     const config = window.recursosConfig;
     const page = createPageEditor({ el, fields, make, action, normalizeUrl });
+    const gallery = window.galleryEditor || null;
     const sessionKey = 'didactica.editor';
+    const repoApi = 'https://api.github.com/repos/didacticafda/didacticafda/';
+    const fileApi = repoApi + 'contents/' + page.file;
+    const galleryFile = 'galeria.json';
     let items = page.fallback;
     const vacationButton = el('vacation-toggle');
     let vacation = false;
     let publishedVacation = false;
     let publishedItems;
     let conflict = false;
-    let revision, selected, mode;
+    let revision, galleryRevision = null, selected, mode;
     let token = '';
     let busy = false;
 
@@ -47,9 +51,16 @@
         btn.onclick = run;
         return btn;
     }
-    const fileApi = 'https://api.github.com/repos/didacticafda/didacticafda/contents/' + page.file;
     function bytes64(value) {
-        return Uint8Array.from(atob(value), char => char.charCodeAt(0));
+        return Uint8Array.from(atob(String(value).replace(/\s+/g, '')), char => char.charCodeAt(0));
+    }
+    function toBase64Utf8(text) {
+        const bytes = new TextEncoder().encode(text);
+        let binary = '';
+        for (let i = 0; i < bytes.length; i += 0x8000) {
+            binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+        }
+        return btoa(binary);
     }
     async function unlock(username, password) {
         if (!config) throw new Error('Falta activar el acceso docente en GitHub.');
@@ -64,15 +75,23 @@
             return new TextDecoder().decode(plain);
         } catch { throw new Error('Revisá el usuario y la clave.'); }
     }
-    async function github(auth, options = {}) {
-        const response = await fetch(fileApi + (options.method ? '' : '?ref=main'), {
+    async function githubRequest(auth, url, options = {}, allowStatuses = []) {
+        const response = await fetch(url, {
             ...options, cache: 'no-store', redirect: 'error', credentials: 'omit',
-            headers: { Authorization: 'Bearer ' + auth, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' }
+            headers: {
+                Authorization: 'Bearer ' + auth,
+                Accept: 'application/vnd.github+json',
+                'Content-Type': 'application/json',
+                ...(options.headers || {})
+            }
         });
-        if (!response.ok && response.status !== 409) {
+        if (!response.ok && !allowStatuses.includes(response.status)) {
             throw new Error('GitHub no pudo completar la operación (' + response.status + '). Revisá la autorización y los permisos de la rama main.');
         }
         return response;
+    }
+    async function github(auth, options = {}) {
+        return githubRequest(auth, fileApi + (options.method ? '' : '?ref=main'), options, [409]);
     }
     function readPublished(data) {
         const withSettings = vacationButton && !Array.isArray(data);
@@ -83,6 +102,21 @@
         publishedVacation = vacation = withSettings ? data.vacation : false;
         publishedItems = items = records;
     }
+    async function loadLatestGallery(auth) {
+        if (!gallery) return;
+        const response = await githubRequest(auth, repoApi + 'contents/' + galleryFile + '?ref=main', {}, [404]);
+        if (response.status === 404) {
+            galleryRevision = null;
+            return;
+        }
+        const file = await response.json();
+        const latest = JSON.parse(new TextDecoder().decode(bytes64(file.content)));
+        if (!Array.isArray(latest)) {
+            throw new Error('El archivo de galería tiene un formato incorrecto.');
+        }
+        galleryRevision = file.sha;
+        gallery.setPublished(latest);
+    }
     async function loadLatest(auth) {
         const response = await github(auth);
         if (!response.ok) throw new Error('GitHub no pudo cargar los datos.');
@@ -90,11 +124,23 @@
         const latest = JSON.parse(new TextDecoder().decode(bytes64(file.content)));
         readPublished(latest);
         revision = file.sha;
+        if (gallery) await loadLatestGallery(auth);
     }
-    async function save(next) {
+
+    function isResourcesDirty() {
+        return Boolean(token) && (items !== publishedItems || vacation !== publishedVacation);
+    }
+    function isGalleryDirty() {
+        return Boolean(token && gallery && gallery.isDirty());
+    }
+    function isDirty() {
+        return isResourcesDirty() || isGalleryDirty();
+    }
+
+    async function saveResourcesOnly(next) {
         const bytes = new TextEncoder().encode(JSON.stringify(vacationButton ? { vacation, cards: next } : next, null, 2) + '\n');
         if (bytes.length >= 1000000) throw new Error('El archivo supera el tamaño admitido por el editor.');
-        const content = btoa(Array.from(bytes, byte => String.fromCharCode(byte)).join(''));
+        const content = toBase64Utf8(new TextDecoder().decode(bytes));
         const response = await github(token, { method: 'PUT', body: JSON.stringify({
             message: 'Actualizar ' + page.label + ' de la cátedra', content, sha: revision, branch: 'main'
         }) });
@@ -112,6 +158,161 @@
         publishedVacation = vacation;
         return 'Guardado en GitHub. El cambio aparecerá cuando Pages termine de publicar.';
     }
+
+    async function findExistingGalleryFiles(baseTreeEntries) {
+        const existing = new Set();
+        const imgEntry = baseTreeEntries.find(e => e.path === 'img' && e.type === 'tree');
+        if (!imgEntry) return existing;
+        const imgTree = await (await githubRequest(token, repoApi + 'git/trees/' + imgEntry.sha)).json();
+        const galleryEntry = (imgTree.tree || []).find(e => e.path === 'gallery' && e.type === 'tree');
+        if (!galleryEntry) return existing;
+        const galleryTree = await (await githubRequest(token, repoApi + 'git/trees/' + galleryEntry.sha)).json();
+        for (const entry of galleryTree.tree || []) {
+            if (entry.type === 'blob') existing.add(entry.path);
+        }
+        return existing;
+    }
+
+    async function saveWithGallery(nextResources, saveResources) {
+        const pending = gallery.getPendingChanges();
+        const setProgress = text => {
+            if (gallery.setSaving) gallery.setSaving(true, text);
+            el('resource-status').textContent = text;
+            if (dialog.open) el('delete-prompt').textContent = text;
+        };
+
+        try {
+            setProgress('Preparando publicación en GitHub…');
+            const ref = await (await githubRequest(token, repoApi + 'git/ref/heads/main')).json();
+            const headSha = ref.object.sha;
+            const headCommit = await (await githubRequest(token, repoApi + 'git/commits/' + headSha)).json();
+            const baseTreeSha = headCommit.tree.sha;
+            const rootTree = await (await githubRequest(token, repoApi + 'git/trees/' + baseTreeSha)).json();
+            const rootEntries = rootTree.tree || [];
+
+            const remoteResources = rootEntries.find(e => e.path === page.file && e.type === 'blob');
+            const remoteGallery = rootEntries.find(e => e.path === galleryFile && e.type === 'blob');
+            const resourcesConflict = saveResources && revision && remoteResources && remoteResources.sha !== revision;
+            const galleryConflict = galleryRevision && remoteGallery && remoteGallery.sha !== galleryRevision;
+
+            if (resourcesConflict || galleryConflict) {
+                conflict = true;
+                throw new Error('Otra persona guardó una versión más reciente. Tu borrador sigue visible. Cancelá los cambios para cargar esa versión.');
+            }
+
+            const treeEntries = [];
+
+            if (pending.added.length) {
+                for (let i = 0; i < pending.added.length; i++) {
+                    const photo = pending.added[i];
+                    setProgress(`Subiendo foto ${i + 1} de ${pending.added.length}…`);
+                    const blobRes = await githubRequest(token, repoApi + 'git/blobs', {
+                        method: 'POST',
+                        body: JSON.stringify({ content: photo.base64, encoding: 'base64' })
+                    });
+                    const blob = await blobRes.json();
+                    treeEntries.push({
+                        path: 'img/gallery/' + photo.file,
+                        mode: '100644',
+                        type: 'blob',
+                        sha: blob.sha
+                    });
+                }
+            }
+
+            if (pending.removed.length) {
+                setProgress('Eliminando fotos quitadas…');
+                const existingFiles = await findExistingGalleryFiles(rootEntries);
+                for (const filename of pending.removed) {
+                    if (existingFiles.has(filename)) {
+                        treeEntries.push({
+                            path: 'img/gallery/' + filename,
+                            mode: '100644',
+                            type: 'blob',
+                            sha: null
+                        });
+                    }
+                }
+            }
+
+            setProgress('Guardando cambios en GitHub…');
+            const galleryJson = JSON.stringify(pending.nextItems, null, 2) + '\n';
+            const galleryBlob = await (await githubRequest(token, repoApi + 'git/blobs', {
+                method: 'POST',
+                body: JSON.stringify({ content: toBase64Utf8(galleryJson), encoding: 'base64' })
+            })).json();
+            treeEntries.push({
+                path: galleryFile,
+                mode: '100644',
+                type: 'blob',
+                sha: galleryBlob.sha
+            });
+
+            let newResourcesSha = revision;
+            if (saveResources) {
+                const resourcesJson = JSON.stringify(vacationButton ? { vacation, cards: nextResources } : nextResources, null, 2) + '\n';
+                if (new TextEncoder().encode(resourcesJson).length >= 1000000) {
+                    throw new Error('El archivo supera el tamaño admitido por el editor.');
+                }
+                const resBlob = await (await githubRequest(token, repoApi + 'git/blobs', {
+                    method: 'POST',
+                    body: JSON.stringify({ content: toBase64Utf8(resourcesJson), encoding: 'base64' })
+                })).json();
+                newResourcesSha = resBlob.sha;
+                treeEntries.push({
+                    path: page.file,
+                    mode: '100644',
+                    type: 'blob',
+                    sha: resBlob.sha
+                });
+            }
+
+            const newTree = await (await githubRequest(token, repoApi + 'git/trees', {
+                method: 'POST',
+                body: JSON.stringify({ base_tree: baseTreeSha, tree: treeEntries })
+            })).json();
+
+            const message = saveResources
+                ? 'Actualizar ' + page.label + ' y galería de fotos de la cátedra'
+                : 'Actualizar galería de fotos de la cátedra';
+
+            const newCommit = await (await githubRequest(token, repoApi + 'git/commits', {
+                method: 'POST',
+                body: JSON.stringify({ message, tree: newTree.sha, parents: [headSha] })
+            })).json();
+
+            const patchRes = await githubRequest(token, repoApi + 'git/refs/heads/main', {
+                method: 'PATCH',
+                body: JSON.stringify({ sha: newCommit.sha, force: false })
+            }, [422]);
+
+            if (patchRes.status === 422) {
+                conflict = true;
+                throw new Error('Otra persona guardó una versión más reciente mientras se subían los cambios. Tu borrador sigue visible. Cancelá los cambios para cargar esa versión.');
+            }
+
+            galleryRevision = galleryBlob.sha;
+            gallery.markSaved(pending.nextItems);
+            if (saveResources) {
+                revision = newResourcesSha;
+                publishedItems = items = nextResources;
+                publishedVacation = vacation;
+            }
+            return 'Guardado en GitHub. Los cambios aparecerán cuando Pages termine de publicar.';
+        } finally {
+            if (gallery.setSaving) gallery.setSaving(false, '');
+        }
+    }
+
+    async function save(next) {
+        const resourcesDirty = isResourcesDirty();
+        const galleryDirty = isGalleryDirty();
+        if (galleryDirty) {
+            return saveWithGallery(next, resourcesDirty);
+        }
+        return saveResourcesOnly(next);
+    }
+
     function render() {
         page.render(items, Boolean(token), openForm, vacation);
         const editing = Boolean(token);
@@ -120,6 +321,7 @@
             root.classList.toggle('editing', editing);
             document.dispatchEvent(new Event('editingchange'));
         }
+        if (gallery) gallery.setEditing(editing);
         const tools = document.querySelector('.resource-tools');
         if (tools) tools.hidden = !editing;
         const access = el('access');
@@ -134,9 +336,37 @@
         }
     }
 
-    function isDirty() {
-        return Boolean(token) && (items !== publishedItems || vacation !== publishedVacation);
+    function updateDraftButtons() {
+        if (el('save-draft')) el('save-draft').disabled = !isDirty() || conflict;
+        if (el('discard-draft')) el('discard-draft').disabled = !isDirty();
     }
+
+    if (gallery) {
+        gallery.onChange(summary => {
+            updateDraftButtons();
+            if (summary) {
+                el('resource-status').textContent = summary;
+            } else if (token) {
+                el('resource-status').textContent = isDirty() ? 'Cambios pendientes de guardar.' : 'Sin cambios pendientes.';
+            }
+        });
+    }
+
+    function buildSaveSummary() {
+        const parts = [];
+        if (isResourcesDirty()) parts.push(page.label);
+        if (isGalleryDirty()) {
+            const { added, removed } = gallery.getPendingChanges();
+            const details = [];
+            if (added.length) details.push(added.length === 1 ? '1 foto nueva' : `${added.length} fotos nuevas`);
+            if (removed.length) details.push(removed.length === 1 ? '1 foto quitada' : `${removed.length} fotos quitadas`);
+            parts.push('galería' + (details.length ? ` (${details.join(', ')})` : ''));
+        }
+        return parts.length
+            ? `¿Confirmás publicar en GitHub los cambios en ${parts.join(' y ')}?`
+            : '¿Confirmás el guardado de los cambios de esta página?';
+    }
+
     function openForm(next, item) {
         mode = next;
         selected = item;
@@ -146,8 +376,8 @@
         el('item-fields').disabled = el('item-fields').hidden = !['add', 'edit'].includes(mode);
         const prompts = {
             vacation: 'El modo vacaciones oculta todas las tarjetas interactivas. ¿Deseás continuar?',
-            save: '¿Confirmás el guardado de los cambios de esta página?',
-            discard: '¿Querés cancelar los cambios realizados en esta página?',
+            save: buildSaveSummary(),
+            discard: '¿Querés cancelar todos los cambios pendientes en esta página?',
             exit: conflict ? 'Hay una versión más reciente. Podés seguir editando o descartar el borrador y salir.' : 'Hay cambios pendientes en esta página. ¿Querés guardarlos antes de salir?',
             remove: item ? '¿Querés quitar «' + page.name(item) + '» del borrador?' : ''
         };
@@ -175,6 +405,8 @@
         token = '';
         items = publishedItems;
         vacation = publishedVacation;
+        conflict = false;
+        if (gallery) gallery.discard();
         render();
         el('resource-status').textContent = message;
     }
@@ -220,9 +452,13 @@
                 if (mode === 'exit') endSession(message);
                 else el('resource-status').textContent = message;
             } else if (mode === 'discard' || mode === 'exit') {
+                if (conflict && token) {
+                    try { await loadLatest(token); } catch {}
+                }
                 items = publishedItems;
                 vacation = publishedVacation;
                 conflict = false;
+                if (gallery) gallery.discard();
                 el('resource-status').textContent = 'Cambios descartados.';
                 if (mode === 'exit') endSession('Cambios descartados. Edición finalizada.');
             } else {

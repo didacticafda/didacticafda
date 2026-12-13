@@ -74,26 +74,47 @@
     </div>
 
     <!-- CONVICCIÓN -->
-<section id="conviccion" class="split-section">
+    <section id="conviccion" class="split-section" aria-label="Galería de la cátedra y cita de Paulo Freire">
+        <div class="conviccion-ambient" aria-hidden="true"></div>
 
-        <div class="gallery-container tilt-element" id="gallery"></div>
+        <div class="conviccion-inner">
+            <div class="conviccion-stage">
+                <div class="gallery-frame">
+                    <div class="gallery-container" id="gallery" role="region" aria-roledescription="carrusel" aria-label="Registro fotográfico de actividades de la cátedra" tabindex="0"></div>
+                </div>
 
-        <div class="quote-side">
-
-            <div class="quote-glass-card tilt-element">
-                
-                <p class="quote-text">
-                    « Nadie puede dar clases sin tener la convicción de lo que hace. No puede decir: yo soy simplemente un técnico, distante del mundo, de la historia. No solamente debo dar testimonio de mi voluntad de cambio, sino que además debo demostrar que en mí, más que una creencia, es una convicción [...]. »
-                </p>
-
-                <span class="quote-author">
-                    PAULO FREIRE
-                </span>
-
+                <div class="quote-side">
+                    <blockquote class="quote-glass-card tilt-element">
+                        <span class="quote-accent" aria-hidden="true"></span>
+                        <p class="quote-text">
+                            « Nadie puede dar clases sin tener la convicción de lo que hace. No puede decir: yo soy simplemente un técnico, distante del mundo, de la historia. No solamente debo dar testimonio de mi voluntad de cambio, sino que además debo demostrar que en mí, más que una creencia, es una convicción [...]. »
+                        </p>
+                        <footer class="quote-author">PAULO FREIRE</footer>
+                    </blockquote>
+                </div>
             </div>
 
+            <div class="gallery-editor-panel" id="gallery-editor-panel" hidden>
+                <div class="gallery-editor-header">
+                    <div class="gallery-editor-title">
+                        <h3>Galería de fotos</h3>
+                        <span class="gallery-editor-count" id="gallery-editor-count"></span>
+                    </div>
+                    <div class="gallery-editor-actions">
+                        <label class="gallery-upload-btn" for="gallery-file-input">
+                            <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                            <span>Agregar fotos</span>
+                        </label>
+                        <input id="gallery-file-input" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden>
+                    </div>
+                </div>
+                <p class="gallery-editor-hint">
+                    Arrastrá imágenes acá o usá <strong>Agregar fotos</strong>. Se optimizan automáticamente para la web (máx. 1600 px) antes de publicarse con el botón <strong>Guardar</strong> de arriba.
+                </p>
+                <p class="gallery-editor-status" id="gallery-editor-status" role="status"></p>
+                <div class="gallery-editor-grid" id="gallery-editor-grid"></div>
+            </div>
         </div>
-
     </section>
 
     <!-- FAQ -->
