@@ -32,23 +32,30 @@
         });
     }
 
+    const SAFE_FILENAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,120}$/;
+
     function normalizeList(raw) {
         if (!Array.isArray(raw)) return [];
         return raw
-            .filter(item => item && typeof item.file === 'string' && item.file.trim())
-            .map(item => ({
-                id: typeof item.id === 'string' && item.id.trim() ? item.id.trim() : item.file.replace(/\.[^.]+$/, ''),
-                file: item.file.trim().replace(/^\/+/, ''),
-                alt: typeof item.alt === 'string' && item.alt.trim() ? item.alt.trim() : DEFAULT_ALT
-            }));
+            .filter(item => {
+                const name = typeof item?.file === 'string' ? item.file.trim() : '';
+                return SAFE_FILENAME.test(name) && !name.includes('..');
+            })
+            .map(item => {
+                const file = item.file.trim();
+                return {
+                    id: typeof item.id === 'string' && item.id.trim() ? item.id.trim() : file.replace(/\.[^.]+$/, ''),
+                    file,
+                    alt: typeof item.alt === 'string' && item.alt.trim() ? item.alt.trim() : DEFAULT_ALT
+                };
+            });
     }
 
-    // Estado de datos
     let publishedItems = createFallbackList();
     let draftItems = publishedItems.slice();
-    // Fotos nuevas pendientes de guardar: id -> { file, base64, previewUrl, sizeBytes, origBytes }
+    // Fotos pendientes de subir (id -> datos)
     const pendingUploads = new Map();
-    // Caché local para fotos recién publicadas (mientras GitHub Pages termina de desplegar)
+    // Caché temporal post-publicación
     const savedPreviews = new Map();
 
     let isEditing = false;
@@ -58,7 +65,6 @@
     let changeListener = null;
     let lastRemoved = null;
 
-    // Estado del slideshow
     let playlist = [];
     let playlistIndex = 0;
     let currentItemId = null;
@@ -71,7 +77,7 @@
     let slideTimer = null;
     let renderToken = 0;
 
-    // Construcción del DOM del visor
+    // DOM del visor
     const stageEl = document.createElement('div');
     stageEl.className = 'gallery-stage';
 
@@ -99,7 +105,7 @@
     emptyStateEl.hidden = true;
     emptyStateEl.innerHTML = '<i class="fa-regular fa-images" aria-hidden="true"></i><span>No hay fotos cargadas en la galería.</span>';
 
-    // Barra de controles frosted glass
+    // Controles del visor
     const controlsEl = document.createElement('div');
     controlsEl.className = 'gallery-controls';
     controlsEl.setAttribute('role', 'group');
@@ -328,7 +334,7 @@
         if (!fromAutoplay && isEditing) highlightActiveThumbnail();
     }
 
-    // Eventos de controles
+    // Controles
     prevBtn.addEventListener('click', () => goStep(-1));
     nextBtn.addEventListener('click', () => goStep(1));
     pauseBtn.addEventListener('click', () => {
@@ -362,7 +368,7 @@
         }
     });
 
-    // Swipe táctil para celulares
+    // Swipe táctil
     let touchStartX = null;
     let touchStartY = null;
     galleryEl.addEventListener('touchstart', e => {
@@ -395,9 +401,7 @@
         io.observe(galleryEl);
     }
 
-    // =========================================
-    // COMPRESIÓN AUTOMÁTICA DE IMÁGENES
-    // =========================================
+    // Compresión de imágenes
     function formatBytes(bytes) {
         if (bytes < 1024) return bytes + ' B';
         if (bytes < 1024 * 1024) return Math.round(bytes / 1024) + ' KB';
@@ -505,9 +509,7 @@
         return { id, file: `${id}.jpg` };
     }
 
-    // =========================================
-    // PANEL DE EDICIÓN DOCENTE
-    // =========================================
+    // Panel de edición
     function isDirty() {
         if (draftItems.length !== publishedItems.length) return true;
         for (let i = 0; i < draftItems.length; i++) {
@@ -758,9 +760,7 @@
         }
     }
 
-    // =========================================
-    // API INTEGRADA CON editor.js
-    // =========================================
+    // Integración con editor.js
     window.galleryEditor = {
         onChange(fn) {
             changeListener = fn;
@@ -806,12 +806,12 @@
                 .filter(item => !nextFiles.has(item.file))
                 .map(item => item.file);
 
-            // Limpia subidas que fueron agregadas y luego eliminadas antes de guardar
+            // Descarta subidas eliminadas antes de guardar
             clearPendingUploads(nextIds);
             return { nextItems, added, removed };
         },
         markSaved(savedItems) {
-            // Conserva vistas previas locales para fotos recién publicadas mientras Pages actualiza
+            // Conserva vistas previas mientras Pages actualiza
             for (const [id, data] of pendingUploads.entries()) {
                 savedPreviews.set(data.file, data.previewUrl);
                 pendingUploads.delete(id);
@@ -841,9 +841,7 @@
         }
     };
 
-    // =========================================
-    // CARGA INICIAL DEL MANIFIESTO
-    // =========================================
+    // Carga inicial
     async function loadManifest() {
         try {
             let response;
@@ -871,7 +869,7 @@
             }
         } catch {
             if (syncedFromEditor) return;
-            // Mantiene el fallback inicial de las 19 fotos existentes
+            // Fallback a las 19 fotos iniciales
         }
         updatePauseButton();
         rebuildPlaylist(null);

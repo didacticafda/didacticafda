@@ -5,8 +5,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
+    <meta name="referrer" content="strict-origin-when-cross-origin">
     <title>Comisiones | Didáctica y Prácticas de la Enseñanza B</title>
 
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="style.css">
 
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700&display=swap" rel="stylesheet">
@@ -34,10 +37,16 @@
 
             </div>
 
-            <div class="resource-tools" hidden>
-                <button type="button" id="add-item">＋ Agregar grupo</button>
+            <div class="section-editor-bar resource-tools" hidden>
+                <div class="section-editor-heading">
+                    <h3>Edición de grupos</h3>
+                    <span class="section-editor-count" id="resource-count"></span>
+                </div>
+                <button type="button" id="add-item" class="editor-btn-primary">
+                    <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                    <span>Agregar grupo</span>
+                </button>
             </div>
-            <p id="resource-status" role="status"></p>
             <div class="table-wrapper">
 
                 <table class="comisiones-table">
@@ -62,7 +71,7 @@ Di Costanzo Andrea<br>
 Scarponi Antonela</td>
     <td>
         <a href="https://maps.app.goo.gl/HfnQhxEKuu2tmzCi8"
-           target="_blank"
+           target="_blank" rel="noopener noreferrer"
                       class="institucion-link">
             <i class="fa-solid fa-location-dot"></i>
             E.E.S.T N° 3
@@ -86,7 +95,7 @@ Fierro Alejandra<br>
 Gimenez Julia</td>
     <td>
         <a href="https://maps.app.goo.gl/HfnQhxEKuu2tmzCi8"
-           target="_blank"
+           target="_blank" rel="noopener noreferrer"
                       class="institucion-link">
             <i class="fa-solid fa-location-dot"></i>
             E.E.S.T N° 3
@@ -110,7 +119,7 @@ Salloechebarria Yamilie<br>
 Sarasola Ana</td>
     <td>
         <a href="https://maps.app.goo.gl/HfnQhxEKuu2tmzCi8"
-           target="_blank"
+           target="_blank" rel="noopener noreferrer"
                       class="institucion-link">
             <i class="fa-solid fa-location-dot"></i>
             E.E.S.T N° 3
@@ -134,7 +143,7 @@ Grassi María<br>
 Zequeira Anabel</td>
     <td>
         <a href="https://maps.app.goo.gl/HfnQhxEKuu2tmzCi8"
-           target="_blank"
+           target="_blank" rel="noopener noreferrer"
                       class="institucion-link">
             <i class="fa-solid fa-location-dot"></i>
             E.E.S.T N° 3
@@ -158,7 +167,7 @@ Ricco Irene<br>
 Tolosa Valentina</td>
     <td>
         <a href="https://maps.app.goo.gl/HfnQhxEKuu2tmzCi8"
-           target="_blank"
+           target="_blank" rel="noopener noreferrer"
                       class="institucion-link">
             <i class="fa-solid fa-location-dot"></i>
             E.E.S.T N° 3
@@ -182,7 +191,7 @@ Ungaro Luciana<br>
 Villarreal Catalina</td>
     <td>
         <a href="https://maps.app.goo.gl/HfnQhxEKuu2tmzCi8"
-           target="_blank"
+           target="_blank" rel="noopener noreferrer"
                       class="institucion-link">
             <i class="fa-solid fa-location-dot"></i>
             E.E.S.T N° 3
@@ -206,7 +215,7 @@ Groppa Eugenia<br>
 Semenczuk Carla</td>
     <td>
         <a href="https://maps.app.goo.gl/CtyprTMwVe8givja8"
-           target="_blank"
+           target="_blank" rel="noopener noreferrer"
                       class="institucion-link">
             <i class="fa-solid fa-location-dot"></i>
             E.E.S N° 1
@@ -230,7 +239,7 @@ Andres Guadalupe<br>
 Corno Camila</td>
     <td>
         <a href="https://maps.app.goo.gl/CtyprTMwVe8givja8"
-           target="_blank"
+           target="_blank" rel="noopener noreferrer"
                       class="institucion-link">
             <i class="fa-solid fa-location-dot"></i>
             E.E.S N° 1
@@ -254,7 +263,7 @@ Guarino Gabriela Cecilia<br>
 Mata Nicolás</td>
     <td>
         <a href="https://maps.app.goo.gl/CtyprTMwVe8givja8"
-           target="_blank"
+           target="_blank" rel="noopener noreferrer"
                       class="institucion-link">
             <i class="fa-solid fa-location-dot"></i>
             E.E.S N° 1
@@ -278,7 +287,7 @@ Castiñeyras Paula<br>
 Lucieri Sebastián Emanuel</td>
     <td>
         <a href="https://maps.app.goo.gl/CtyprTMwVe8givja8"
-           target="_blank"
+           target="_blank" rel="noopener noreferrer"
                       class="institucion-link">
             <i class="fa-solid fa-location-dot"></i>
             E.E.S N° 1
@@ -302,7 +311,7 @@ D'Addario Marco<br>
 Podestá Gil Carlos Federico</td>
     <td>
         <a href="https://maps.app.goo.gl/CtyprTMwVe8givja8"
-           target="_blank"
+           target="_blank" rel="noopener noreferrer"
                       class="institucion-link">
             <i class="fa-solid fa-location-dot"></i>
             E.E.S N° 1
@@ -326,7 +335,7 @@ Suriani Milagros Monserrat<br>
 Tártara Valeria</td>
     <td>
         <a href="https://maps.app.goo.gl/CtyprTMwVe8givja8"
-           target="_blank"
+           target="_blank" rel="noopener noreferrer"
                       class="institucion-link">
             <i class="fa-solid fa-location-dot"></i>
             E.E.S N° 1
@@ -350,7 +359,7 @@ Olió Renata<br>
 Sirello Mariana</td>
     <td>
         <a href="https://maps.app.goo.gl/CtyprTMwVe8givja8"
-           target="_blank"
+           target="_blank" rel="noopener noreferrer"
                       class="institucion-link">
             <i class="fa-solid fa-location-dot"></i>
             E.E.S N° 1
@@ -374,7 +383,7 @@ Dewey Gala<br>
 Prado Arbeletche Paula</td>
     <td>
         <a href="https://maps.app.goo.gl/nEdvLurA3GYHSXrw5"
-           target="_blank"
+           target="_blank" rel="noopener noreferrer"
                       class="institucion-link">
             <i class="fa-solid fa-location-dot"></i>
             Liceo Víctor Mercante
@@ -398,7 +407,7 @@ Barba Mariana<br>
 Reincheshammer Milagros</td>
     <td>
         <a href="https://maps.app.goo.gl/nEdvLurA3GYHSXrw5"
-           target="_blank"
+           target="_blank" rel="noopener noreferrer"
                       class="institucion-link">
             <i class="fa-solid fa-location-dot"></i>
             Liceo Víctor Mercante
@@ -422,7 +431,7 @@ Casarrubia Sanjines Milena<br>
 Lopez Narela</td>
     <td>
         <a href="https://maps.app.goo.gl/nEdvLurA3GYHSXrw5"
-           target="_blank"
+           target="_blank" rel="noopener noreferrer"
                       class="institucion-link">
             <i class="fa-solid fa-location-dot"></i>
             Liceo Víctor Mercante
@@ -446,7 +455,7 @@ Serra María<br>
 Slobinsky Sheila Judith</td>
     <td>
         <a href="https://maps.app.goo.gl/nEdvLurA3GYHSXrw5"
-           target="_blank"
+           target="_blank" rel="noopener noreferrer"
                       class="institucion-link">
             <i class="fa-solid fa-location-dot"></i>
             Liceo Víctor Mercante
@@ -470,7 +479,7 @@ Garofoli Camila<br>
 Mengoni Juliana</td>
     <td>
         <a href="https://maps.app.goo.gl/nEdvLurA3GYHSXrw5"
-           target="_blank"
+           target="_blank" rel="noopener noreferrer"
                       class="institucion-link">
             <i class="fa-solid fa-location-dot"></i>
             Liceo Víctor Mercante
@@ -493,7 +502,7 @@ Mengoni Juliana</td>
 Perini Daniela</td>
     <td>
         <a href="https://maps.app.goo.gl/nEdvLurA3GYHSXrw5"
-           target="_blank"
+           target="_blank" rel="noopener noreferrer"
                       class="institucion-link">
             <i class="fa-solid fa-location-dot"></i>
             Liceo Víctor Mercante
@@ -520,9 +529,9 @@ Perini Daniela</td>
 </div>
     <div id="faq-container"></div>
 
-    <div id="memoria-container"></div>
-
     <div id="footer-container"></div>
+
+    <p id="resource-status" class="editor-toast" role="status" aria-live="polite"></p>
 
     <script>
     async function loadComponent(id, file) {
@@ -533,7 +542,6 @@ Perini Daniela</td>
 
     const navbarReady = loadComponent("navbar-container", "components/navbar.html");
     loadComponent("faq-container", "components/faq.html");
-    loadComponent("memoria-container", "components/memoria.html");
     loadComponent("footer-container", "components/footer.html");
     </script>
     <dialog id="resource-dialog" aria-labelledby="dialog-title">

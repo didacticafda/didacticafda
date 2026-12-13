@@ -12,6 +12,7 @@
     const galleryFile = 'galeria.json';
     let items = page.fallback;
     const vacationButton = el('vacation-toggle');
+    const vacationDisableButton = el('vacation-disable-btn');
     let vacation = false;
     let publishedVacation = false;
     let publishedItems;
@@ -19,6 +20,27 @@
     let revision, galleryRevision = null, selected, mode;
     let token = '';
     let busy = false;
+    let failedAttempts = 0;
+    let toastTimer = 0;
+    const safeGalleryFile = /^[A-Za-z0-9][A-Za-z0-9._-]{0,120}$/;
+
+    function setStatus(message, { persist = false, tone = 'info' } = {}) {
+        const node = el('resource-status');
+        if (!node) return;
+        if (toastTimer) {
+            clearTimeout(toastTimer);
+            toastTimer = 0;
+        }
+        node.textContent = message || '';
+        node.dataset.tone = tone;
+        node.classList.toggle('is-visible', Boolean(message));
+        if (message && !persist) {
+            toastTimer = setTimeout(() => {
+                toastTimer = 0;
+                node.classList.remove('is-visible');
+            }, 5500);
+        }
+    }
 
     function normalizeUrl(input) {
         const value = typeof input === 'string' ? input.trim() : '';
@@ -64,16 +86,24 @@
     }
     async function unlock(username, password) {
         if (!config) throw new Error('Falta activar el acceso docente en GitHub.');
+        if (failedAttempts > 0) {
+            await new Promise(resolve => setTimeout(resolve, Math.min(8000, failedAttempts * 1500)));
+        }
         const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(username));
         const userHash = btoa(String.fromCharCode(...new Uint8Array(digest)));
-        if (userHash !== '1gyX99DYjRI0okWv/2VX4FgyTlSfcKWqh1Xhz6+ijpg=') throw new Error('Revisá el usuario y la clave.');
+        const validUser = userHash === '1gyX99DYjRI0okWv/2VX4FgyTlSfcKWqh1Xhz6+ijpg=';
         const material = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']);
         const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: bytes64(config.salt),
             iterations: 600000, hash: 'SHA-256' }, material, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
         try {
             const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes64(config.iv) }, key, bytes64(config.data));
+            if (!validUser) throw new Error();
+            failedAttempts = 0;
             return new TextDecoder().decode(plain);
-        } catch { throw new Error('Revisá el usuario y la clave.'); }
+        } catch {
+            failedAttempts++;
+            throw new Error('Revisá el usuario y la clave.');
+        }
     }
     async function githubRequest(auth, url, options = {}, allowStatuses = []) {
         const response = await fetch(url, {
@@ -177,7 +207,7 @@
         const pending = gallery.getPendingChanges();
         const setProgress = text => {
             if (gallery.setSaving) gallery.setSaving(true, text);
-            el('resource-status').textContent = text;
+            setStatus(text, { persist: true });
             if (dialog.open) el('delete-prompt').textContent = text;
         };
 
@@ -205,6 +235,9 @@
             if (pending.added.length) {
                 for (let i = 0; i < pending.added.length; i++) {
                     const photo = pending.added[i];
+                    if (!safeGalleryFile.test(photo.file) || photo.file.includes('..')) {
+                        throw new Error('Nombre de archivo de imagen no válido.');
+                    }
                     setProgress(`Subiendo foto ${i + 1} de ${pending.added.length}…`);
                     const blobRes = await githubRequest(token, repoApi + 'git/blobs', {
                         method: 'POST',
@@ -224,7 +257,7 @@
                 setProgress('Eliminando fotos quitadas…');
                 const existingFiles = await findExistingGalleryFiles(rootEntries);
                 for (const filename of pending.removed) {
-                    if (existingFiles.has(filename)) {
+                    if (safeGalleryFile.test(filename) && !filename.includes('..') && existingFiles.has(filename)) {
                         treeEntries.push({
                             path: 'img/gallery/' + filename,
                             mode: '100644',
@@ -323,12 +356,11 @@
         }
         if (gallery) gallery.setEditing(editing);
         const tools = document.querySelector('.resource-tools');
-        if (tools) tools.hidden = !editing;
+        if (tools && !vacationButton) tools.hidden = !editing;
         const access = el('access');
         if (access) {
             document.querySelector('.nav-draft-actions').hidden = !editing;
-            el('save-draft').disabled = !isDirty() || conflict;
-            el('discard-draft').disabled = !isDirty();
+            updateDraftButtons();
             access.title = token ? 'Terminar edición' : 'Acceso para Docentes';
             access.setAttribute('aria-label', access.title);
             access.setAttribute('aria-pressed', String(Boolean(token)));
@@ -337,18 +369,25 @@
     }
 
     function updateDraftButtons() {
-        if (el('save-draft')) el('save-draft').disabled = !isDirty() || conflict;
-        if (el('discard-draft')) el('discard-draft').disabled = !isDirty();
+        const dirty = isDirty();
+        if (el('save-draft')) el('save-draft').disabled = !dirty || conflict;
+        if (el('discard-draft')) el('discard-draft').disabled = !dirty;
+        const indicator = el('draft-indicator');
+        if (indicator) {
+            const label = indicator.querySelector('.draft-indicator-text');
+            indicator.dataset.state = conflict ? 'conflict' : dirty ? 'dirty' : 'clean';
+            if (label) {
+                label.textContent = conflict
+                    ? 'Versión desactualizada'
+                    : dirty ? 'Cambios sin guardar' : 'Modo edición';
+            }
+        }
     }
 
     if (gallery) {
         gallery.onChange(summary => {
             updateDraftButtons();
-            if (summary) {
-                el('resource-status').textContent = summary;
-            } else if (token) {
-                el('resource-status').textContent = isDirty() ? 'Cambios pendientes de guardar.' : 'Sin cambios pendientes.';
-            }
+            if (summary) setStatus(summary);
         });
     }
 
@@ -408,18 +447,20 @@
         conflict = false;
         if (gallery) gallery.discard();
         render();
-        el('resource-status').textContent = message;
+        setStatus(message);
     }
     function setVacation(value) {
         vacation = value;
-        el('resource-status').textContent = isDirty() ? 'Cambios pendientes de guardar.' : 'Sin cambios pendientes.';
+        setStatus(value ? 'Modo vacaciones activado en el borrador. Tocá Guardar para publicar.' : 'Modo vacaciones desactivado en el borrador. Tocá Guardar para publicar.');
         render();
     }
-    if (vacationButton) vacationButton.onclick = () => {
+    function toggleVacation() {
         if (!token) return;
         if (vacation) setVacation(false);
         else openForm('vacation');
-    };
+    }
+    if (vacationButton) vacationButton.onclick = toggleVacation;
+    if (vacationDisableButton) vacationDisableButton.onclick = toggleVacation;
     const addGroup = el('add-item');
     if (addGroup) addGroup.onclick = () => openForm('add');
     window.addEventListener('beforeunload', event => {
@@ -440,17 +481,18 @@
         try {
             if (mode === 'login') {
                 const auth = await unlock(fields.username.value.trim(), fields.password.value);
+                fields.password.value = '';
                 await loadLatest(auth);
                 sessionStorage.setItem(sessionKey, auth);
                 token = auth;
-                el('resource-status').textContent = 'Edición habilitada.';
+                setStatus('Modo edición habilitado.');
             } else if (mode === 'vacation') {
                 setVacation(true);
             } else if (mode === 'save' || (mode === 'exit' && !discardOnExit)) {
                 if (conflict) throw new Error('Revisá la versión más reciente antes de guardar.');
                 const message = await save(items);
                 if (mode === 'exit') endSession(message);
-                else el('resource-status').textContent = message;
+                else setStatus(message, { tone: 'success' });
             } else if (mode === 'discard' || mode === 'exit') {
                 if (conflict && token) {
                     try { await loadLatest(token); } catch {}
@@ -459,7 +501,7 @@
                 vacation = publishedVacation;
                 conflict = false;
                 if (gallery) gallery.discard();
-                el('resource-status').textContent = 'Cambios descartados.';
+                setStatus('Cambios descartados.');
                 if (mode === 'exit') endSession('Cambios descartados. Edición finalizada.');
             } else {
                 let next;
@@ -469,16 +511,17 @@
                     next = mode === 'add' ? [...items, item] : items.map(old => old.id === item.id ? item : old);
                 }
                 items = JSON.stringify(next) === JSON.stringify(publishedItems) ? publishedItems : next;
-                el('resource-status').textContent = isDirty() ? 'Cambios pendientes de guardar.' : 'Sin cambios pendientes.';
+                setStatus(isDirty() ? 'Cambios en el borrador. Tocá Guardar arriba para publicar.' : 'Sin cambios pendientes.');
             }
             dialog.close();
             render();
-            (token ? (el('add-item') || vacationButton) : el('access')).focus({ preventScroll: true });
+            const focusTarget = token ? (el('add-item') || (vacation ? vacationDisableButton : vacationButton) || el('access')) : el('access');
+            focusTarget?.focus({ preventScroll: true });
         } catch (error) {
             if (conflict) {
                 dialog.close();
                 render();
-                el('resource-status').textContent = error.message;
+                setStatus(error.message, { persist: true, tone: 'error' });
                 return;
             }
             el('dialog-error').textContent = error instanceof TypeError ? 'No se pudo conectar. Intentá nuevamente.' : error.message;
@@ -497,7 +540,7 @@
                 return;
             } catch {
                 sessionStorage.removeItem(sessionKey);
-                el('resource-status').textContent = 'No se pudo recuperar la edición. Volvé a ingresar.';
+                setStatus('No se pudo recuperar la edición. Volvé a ingresar.', { tone: 'error' });
             }
         }
         try {
@@ -511,7 +554,7 @@
             const published = await response.json();
             readPublished(published);
         } catch {
-            el('resource-status').textContent = vacationButton ? 'No se pudieron cargar los recursos.' : 'No se pudo cargar la última versión. Se muestran los datos iniciales.';
+            setStatus(vacationButton ? 'No se pudieron cargar los recursos.' : 'No se pudo cargar la última versión. Se muestran los datos iniciales.', { tone: 'error' });
         }
         render();
     }

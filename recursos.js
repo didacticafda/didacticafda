@@ -6,17 +6,27 @@ function createPageEditor({ el, fields, make, action, normalizeUrl }) {
         'file-pdf': 'PDF', calendar: 'Calendario', link: 'Enlace', bullhorn: 'Aviso'
     };
     function render(cards, token, openForm, vacation) {
-        grid.querySelectorAll('.card').forEach(card => card.vanillaTilt?.destroy());
         grid.replaceChildren();
-        el('vacation-toggle').textContent = vacation ? 'Desactivar modo vacaciones' : 'Activar modo vacaciones';
-        el('vinculos').hidden = vacation && !token;
-        document.documentElement.classList.toggle('resources-hidden', vacation && !token);
+        const editing = Boolean(token);
+        const vinculos = el('vinculos');
+        const tools = document.querySelector('.resource-tools');
+        const vacationCard = el('vacation-card');
+        const countBadge = el('resource-count');
+
+        vinculos.hidden = vacation && !editing;
+        vinculos.classList.toggle('is-vacation-view', editing && vacation);
+        document.documentElement.classList.toggle('resources-hidden', vacation && !editing);
+
+        if (tools) tools.hidden = !editing || vacation;
+        if (vacationCard) vacationCard.hidden = !editing || !vacation;
+        if (countBadge) countBadge.textContent = cards.length === 1 ? '1 tarjeta' : `${cards.length} tarjetas`;
+
         if (vacation) return;
         for (const item of cards) {
-            const card = make(token ? 'article' : 'a', 'card');
+            const card = make(editing ? 'article' : 'a', 'card');
             card.classList.toggle('card-halo-verde', item.featured);
             const href = normalizeUrl(item.url);
-            if (!token && href) {
+            if (!editing && href) {
                 card.href = href;
                 if (/^https?:$/.test(card.protocol) && card.origin !== location.origin) {
                     card.target = '_blank';
@@ -25,14 +35,18 @@ function createPageEditor({ el, fields, make, action, normalizeUrl }) {
             }
             card.append(make('i', 'fa-solid fa-' + (Object.hasOwn(icons, item.icon) ? item.icon : 'link') + ' card-icon'),
                 make('h3', '', item.title), make('p', '', item.description));
-            if (token) {
+            if (editing) {
                 if (href && new URL(href, location.href).href.split(/[?#]/)[0] === new URL('comisiones.html', location.href).href) {
                     const link = make('a', 'card-page-link', 'Abrir Comisiones');
                     link.href = href;
                     card.append(link);
                 }
-                card.append(action('Editar ' + item.title, 'pencil', 'edit-resource', () => openForm('edit', item)),
-                    action('Eliminar ' + item.title, 'minus', 'remove-resource', () => openForm('remove', item)));
+                const actions = make('div', 'card-edit-actions');
+                actions.append(
+                    action('Editar ' + item.title, 'pencil', 'edit-resource', () => openForm('edit', item)),
+                    action('Eliminar ' + item.title, 'trash-can', 'remove-resource', () => openForm('remove', item))
+                );
+                card.append(actions);
             } else {
                 const arrow = make('span', 'card-btn');
                 arrow.append(make('i', 'fa-solid fa-arrow-right'));
@@ -40,7 +54,7 @@ function createPageEditor({ el, fields, make, action, normalizeUrl }) {
             }
             grid.append(card);
         }
-        if (token) {
+        if (editing) {
             const add = make('button', 'card add-card');
             add.id = 'add-item';
             add.type = 'button';
@@ -48,8 +62,8 @@ function createPageEditor({ el, fields, make, action, normalizeUrl }) {
             add.onclick = () => openForm('add');
             grid.append(add);
         }
-        if (!token && window.innerWidth > 768 && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-            window.VanillaTilt?.init(grid.querySelectorAll('.card'), { max: 15, speed: 400, glare: true, 'max-glare': 0.4, scale: 1.05 });
+        if (!editing && typeof window.initCardTilt === 'function') {
+            window.initCardTilt(grid.querySelectorAll('.card'));
         }
         fitTitles();
     }

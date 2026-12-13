@@ -5,8 +5,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
+    <meta name="referrer" content="strict-origin-when-cross-origin">
     <title>Didáctica y Prácticas de la Enseñanza B | FDA UNLP</title>
 
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="style.css">
 
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700&display=swap" rel="stylesheet">
@@ -63,11 +66,25 @@
         </section>
 
         <section id="vinculos" class="vinculos-section" hidden>
-
-            <div class="resource-tools" hidden>
-                <button type="button" id="vacation-toggle">Activar modo vacaciones</button>
+            <div class="section-editor-bar resource-tools" hidden>
+                <div class="section-editor-heading">
+                    <h3>Tarjetas y vínculos</h3>
+                    <span class="section-editor-count" id="resource-count"></span>
+                </div>
+                <button type="button" id="vacation-toggle" class="editor-btn-secondary">
+                    <i class="fa-solid fa-eye-slash" aria-hidden="true"></i>
+                    <span>Activar modo vacaciones</span>
+                </button>
             </div>
-            <p id="resource-status" role="status"></p>
+            <div class="vacation-state-card" id="vacation-card" hidden>
+                <span class="vacation-state-icon" aria-hidden="true"><i class="fa-solid fa-umbrella-beach"></i></span>
+                <h3>Modo vacaciones activo</h3>
+                <p>En este modo las tarjetas interactivas de vínculos permanecen ocultas para quienes visitan el sitio.</p>
+                <button type="button" id="vacation-disable-btn" class="editor-btn-primary">
+                    <i class="fa-solid fa-eye" aria-hidden="true"></i>
+                    <span>Desactivar modo vacaciones</span>
+                </button>
+            </div>
             <div class="vinculos-container" id="resource-grid"></div>
         </section>
 
@@ -120,14 +137,10 @@
     <!-- FAQ -->
     <div id="faq-container"></div>
 
-    <!-- MEMORIA -->
-    <div id="memoria-container"></div>
-
     <!-- FOOTER -->
     <div id="footer-container"></div>
 
-    <!-- LIBRERÍAS -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/vanilla-tilt/1.8.1/vanilla-tilt.min.js"></script>
+    <p id="resource-status" class="editor-toast" role="status" aria-live="polite"></p>
 
     <!-- COMPONENTES -->
     <script>
@@ -139,7 +152,6 @@
 
     const navbarReady = loadComponent("navbar-container", "components/navbar.html");
     loadComponent("faq-container", "components/faq.html");
-    loadComponent("memoria-container", "components/memoria.html");
     loadComponent("footer-container", "components/footer.html");
     </script>
 

@@ -17,6 +17,10 @@ function createPageEditor({ el, fields, make, action, normalizeUrl }) {
     }
     function render(items, editing, openForm) {
         el('row-actions').hidden = !editing;
+        const countBadge = el('resource-count');
+        if (countBadge && Array.isArray(items)) {
+            countBadge.textContent = items.length === 1 ? '1 grupo' : `${items.length} grupos`;
+        }
         if (!items) return;
         const rows = document.createDocumentFragment();
         for (const item of items) {
