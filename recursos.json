@@ -1,5 +1,5 @@
 {
-  "vacation": true,
+  "vacation": false,
   "cards": [
     {
       "id": "original-0",
@@ -20,15 +20,15 @@
     {
       "id": "original-2",
       "title": "Bibliografía",
+      "url": "https://drive.google.com/drive/folders/1m29nvFc-3SkqQJDZa9gzMn04OZ3LBavA?usp=sharing",
       "description": "Repositorio de material de lectura obligatoria y sugerida.",
-      "url": "https://drive.google.com/drive/folders/1-qbqTRyHODDXD3RyRkWkyptFSwZvuORD?usp=sharing",
       "icon": "book-open",
       "featured": false
     },
     {
       "id": "original-3",
       "title": "Materiales",
-      "url": "https://drive.google.com/drive/folders/1bib7mNAftbaFfCdjnRo3GAdMvaAsJLD_",
+      "url": "https://drive.google.com/drive/folders/1NdxtZKnj5PTNDZIVLcdmNrxfgfzpmMWj?usp=sharing",
       "description": "Colección de materiales variados sugeridos por la cátedra.",
       "icon": "folder-tree",
       "featured": false
@@ -36,8 +36,8 @@
     {
       "id": "original-4",
       "title": "Normas de Estilo",
-      "description": "Pautas para el uso de citas y referencias, APA 7.ª edición.",
       "url": "https://papelcosido.fba.unlp.edu.ar/pautas/NormasDeEstilo.pdf",
+      "description": "Pautas para el uso de citas y referencias, APA 7.ª edición.",
       "icon": "pencil",
       "featured": false
     },
